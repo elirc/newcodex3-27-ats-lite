@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AtsRole {
+  RECRUITER
+  INTERVIEWER
+  ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum ApplicationStage {
+  APPLIED
+  SCREEN
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  FAILED
+}
+
+model User {
+  id          String      @id @default(cuid())
+  email       String      @unique
+  name        String
+  roles       AtsRole[]   @default([INTERVIEWER])
+  jobs        JobPosting[]
+  interviews  Interview[]
+  feedback    InterviewFeedback[]
+  createdAt   DateTime    @default(now())
+}
+
+model JobPosting {
+  id           String        @id @default(cuid())
+  recruiterId  String
+  recruiter    User          @relation(fields: [recruiterId], references: [id])
+  slug         String        @unique
+  title        String
+  department   String
+  location     String
+  description  String
+  status       JobStatus     @default(DRAFT)
+  applications Application[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Application {
+  id              String             @id @default(cuid())
+  jobId           String
+  job             JobPosting         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidateName   String
+  candidateEmail  String
+  stage           ApplicationStage   @default(APPLIED)
+  resume          ResumeAsset?
+  interviews      Interview[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([jobId, stage])
+  @@index([candidateEmail])
+}
+
+model ResumeAsset {
+  id            String       @id @default(cuid())
+  applicationId String       @unique
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  storageKey    String
+  scanStatus    ScanStatus   @default(PENDING)
+  scanResult    String?
+  uploadedAt    DateTime     @default(now())
+}
+
+model Interview {
+  id             String              @id @default(cuid())
+  applicationId  String
+  application    Application         @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  interviewerId  String
+  interviewer    User                @relation(fields: [interviewerId], references: [id])
+  title          String
+  startsAt       DateTime
+  endsAt         DateTime
+  location       String?
+  feedback       InterviewFeedback?
+  createdAt      DateTime            @default(now())
+
+  @@index([interviewerId, startsAt, endsAt])
+  @@index([applicationId, startsAt])
+}
+
+model InterviewFeedback {
+  id           String    @id @default(cuid())
+  interviewId  String    @unique
+  interview    Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  authorId     String
+  author       User      @relation(fields: [authorId], references: [id])
+  score        Int
+  recommendation String
+  rubric       Json
+  notes        String
+  submittedAt  DateTime  @default(now())
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  subject   String
+  html      String
+  createdAt DateTime @default(now())
+}
